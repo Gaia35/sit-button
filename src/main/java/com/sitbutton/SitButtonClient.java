@@ -55,9 +55,14 @@ public class SitButtonClient implements ClientModInitializer {
 				ClientPlayNetworking.send(new TogglePayload());
 			}
 
-			// Slow shuffle while seated: send the direction of the movement keys.
-			// The server moves the seat; the player keeps the seated pose.
 			if (client.player.getVehicle() instanceof SeatEntity) {
+				// Press the jump key while seated to stand up (like sneak does).
+				if (client.options.jumpKey.wasPressed()) {
+					ClientPlayNetworking.send(new TogglePayload());
+				}
+
+				// Slow shuffle while seated: send the direction of the movement keys.
+				// The server moves the seat; the player keeps the seated pose.
 				PlayerInput keys = client.player.input.playerInput;
 				float forward = (keys.forward() ? 1.0F : 0.0F) - (keys.backward() ? 1.0F : 0.0F);
 				float left = (keys.left() ? 1.0F : 0.0F) - (keys.right() ? 1.0F : 0.0F);

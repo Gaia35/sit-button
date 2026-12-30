@@ -31,6 +31,9 @@ import net.minecraft.world.World;
  * lands, the game's normal landing code asks the seat for fall damage, and the
  * seat passes the fall distance on to its passenger. So fall damage (and death)
  * works exactly as if the player had landed standing up.
+ *
+ * On a Valkyrien Skies 2 ship (optional), the seat asks VS2 to carry it with
+ * the ship every tick while it stands on a ship block.
  */
 public class SeatEntity extends Entity {
 	/** Same falling values as a player. */
@@ -138,6 +141,11 @@ public class SeatEntity extends Entity {
 				this.discard();
 			}
 			return;
+		}
+
+		if (VS2Compat.isVs2Loaded() && VS2Compat.isAvailable()) {
+			// On a Valkyrien Skies 2 ship: ask VS2 to carry this seat with the ship.
+			VS2Compat.attachSeatToShip(this);
 		}
 
 		this.tickSeatMovement();

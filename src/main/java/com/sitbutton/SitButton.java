@@ -11,9 +11,12 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class SitButton implements ModInitializer {
 	public static final String MOD_ID = "sitbutton";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	public static final RegistryKey<EntityType<?>> SEAT_KEY =
 			RegistryKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of(MOD_ID, "seat"));

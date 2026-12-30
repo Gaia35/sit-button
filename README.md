@@ -49,6 +49,9 @@ also written to this file. Example file:
   person.
 - Press the key again: you stand up and can walk again.
 - Pressing sneak while seated also stands you up (normal riding behavior).
+- Pressing the jump key (space bar by default) while seated also stands you up,
+  on the ground and in the air. The jump key does not jump while you sit; it
+  only stands you up.
 - **Non-full blocks:** the seat rests on the top of the block you stand on:
   beds, slabs, stairs, bottom trapdoors, carpets, snow layers, and so on. A
   top trapdoor still works.
@@ -64,6 +67,11 @@ also written to this file. Example file:
   movement keys only move you on the ground.
 - On the ground with no key pressed you stay put and do not slide.
 - Water: the seat floats, so you do not sink to the bottom.
+- **Valkyrien Skies 2 ships:** if you stand on the deck of a ship, sit down
+  and the seat rides that ship. You move with the ship, you stay on the deck,
+  and you can stand up again as usual. This uses VS2's own ship-carry function
+  and was written against VS2 2.4.205 on Minecraft 1.21.11. VS2 is optional:
+  the mod runs and sits normally without it.
 - If you die, leave the game, or the seat disappears, you are back on your
   feet cleanly. Seats with nobody in them are removed automatically.
 
@@ -91,6 +99,22 @@ had landed standing up. If the player stands up in mid-air, the seat gives
 the fall distance and falling speed back to the player, and normal falling
 and landing damage continue.
 
+For ships, VS2 keeps a ship's blocks in its own ship space, so the server
+world has no blocks at the ship's world position. VS2 carries ordinary
+entities that stand on a ship: its player and mob code sets the entity's
+"last ship stood on", and VS2's entity dragger moves that entity by the ship's
+movement every tick. VS2 adds that ship data to every vanilla entity and
+gives it a helper, `vs$dragImmediately(Ship)`. Sit Button finds the ship under
+the seat with VS2's own "ships near entity feet" query and checks that a ship
+block is just under the seat's feet (in ship space). Then it calls
+`vs$dragImmediately(Ship)` on the seat, once when you sit and again every
+tick while the seat is on a ship. The player is the seat's passenger, so the
+player moves with the seat and with the ship. All VS2 calls are done by
+reflection, so the build does not need VS2 and a different VS2 version
+cannot stop the mod from loading. If VS2 is loaded but its ship functions are
+missing, Sit Button does not spawn a seat on a ship: it sends you a message
+instead, and sitting on land still works.
+
 For the slow shuffle, the client sends the direction of the movement keys to
 the server (the direction you look in). The server checks the values, then
 moves the seat slowly with normal block collision while the player is on the
@@ -114,22 +138,24 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 - Fabric Loader 0.17.3 or newer (Fabric API 0.141.3 needs it)
 - Fabric API 0.141.3+1.21.11 or newer
 - Java 21
+- Optional: Valkyrien Skies 2 (2.4.205 on 1.21.11 was used to write the ship
+  support). Without VS2, all other features work the same.
 
 ## Download and install on the client
 
-Get the files from the [v1.0.3 release](../../releases/tag/v1.0.3):
+Get the files from the [v1.0.4 release](../../releases/tag/v1.0.4):
 
-- `sitbutton-1.0.3.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.3.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.0.4.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.4.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.3.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.0.4.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.3.jar` in your `mods` folder.
+3. Put `sitbutton-1.0.4.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -139,6 +165,23 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.0.4
+
+- Jump to stand up. Pressing the jump key (space bar by default) while sitting
+  now stands you up, the same way sneak does. It works on the ground and in
+  the air. The jump key does not jump while you sit.
+- Sitting on Valkyrien Skies 2 ships. A seat on a moving ship used to fall
+  through the deck, because the ship's blocks are in VS2 ship space and not in
+  the server world. The seat now uses VS2's own ship-carry function
+  (`vs$dragImmediately(Ship)`) while it stands on a ship block, so it rides
+  the ship and you stay on the deck. Written against VS2 2.4.205 on Minecraft
+  1.21.11. VS2 stays optional.
+- Safe fallback: if VS2 is loaded but the ship functions are missing, no seat
+  is spawned while you stand on a ship (you get a short message), so you do
+  not fall through the deck.
+- 1.0.3 behavior stays: non-full blocks (beds, slabs, stairs, thin trapdoors),
+  slow shuffle, falling and fall damage while sitting, water floating.
 
 ### 1.0.3
 
@@ -209,7 +252,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.3.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.0.4.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
