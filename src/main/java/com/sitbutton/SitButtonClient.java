@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
@@ -25,6 +26,10 @@ public class SitButtonClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		// The seat is invisible, but it still needs a renderer. A custom entity
+		// type without one crashes the client as soon as the seat is spawned.
+		EntityRendererRegistry.register(SitButton.SEAT, EmptySeatRenderer::new);
+
 		SitConfig.load();
 
 		toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(

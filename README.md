@@ -60,6 +60,10 @@ to sit a passenger on a vehicle, so the pose, camera, and third-person view
 come from vanilla riding code. The seat never moves. Standing up removes the
 seat.
 
+The seat has an empty client renderer, so it draws nothing. A custom entity
+type needs a renderer: without one, the game crashes when it tries to draw
+the seat.
+
 Because the player is a passenger, the server treats movement as vehicle
 movement and does not apply normal walking checks. This means no false
 "moved too quickly" kicks.
@@ -70,25 +74,45 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 ## Requirements
 
 - Minecraft 1.21.11
-- Fabric Loader 0.16.10 or newer
+- Fabric Loader 0.17.3 or newer (Fabric API 0.141.3 needs it)
 - Fabric API 0.141.3+1.21.11 or newer
 - Java 21
 
 ## Download and install on the client
 
-Get the files from the [v1.0.0 release](../../releases/tag/v1.0.0):
+Get the files from the [v1.0.1 release](../../releases/tag/v1.0.1):
 
-- `sitbutton-1.0.0.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.0.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.0.1.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.1.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.0.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.0.1.jar` before you put it in your `mods` folder.**
+- Remove any older `sitbutton-1.0.0.jar` from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.0.jar` in your `mods` folder.
+3. Put `sitbutton-1.0.1.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
+
+## If the game crashes
+
+Send the newest file in your Minecraft `crash-reports` folder (file names look
+like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
+send `logs/latest.log` from your Minecraft folder instead.
+
+## Changes
+
+### 1.0.1
+
+- Fixed a crash when pressing the sit key. The seat entity had no client
+  renderer, and the game crashes when it tries to draw an entity without one.
+  The seat is still invisible; it now has an empty renderer that draws
+  nothing. The sit method is unchanged.
+
+### 1.0.0
+
+- First release.
 
 ## Singleplayer and LAN
 
@@ -119,14 +143,16 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.0.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.0.1.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
 [MorningMist-Mod](https://github.com/Gaia35/MorningMist-Mod) with the same
-Minecraft, Yarn, loader, and Fabric API versions. One change was needed:
+Minecraft, Yarn, loader, and Fabric API versions. Two changes were needed:
 Loom `1.10-SNAPSHOT` fails on 1.21.11 with "Unsupported unpick version", so
 this project uses Loom `1.13.1`, which builds cleanly with Gradle 8.14.3.
+Fabric Loader `0.16.10` is too old to run Fabric API `0.141.3` (it needs
+`0.17.3`), so the dev setup uses Loader `0.17.3`.
 
 ## License
 
