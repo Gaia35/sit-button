@@ -36,6 +36,10 @@ public class SitButtonClient implements ClientModInitializer {
 		// type without one crashes the client as soon as the seat is spawned.
 		EntityRendererRegistry.register(SitButton.SEAT, EmptySeatRenderer::new);
 
+		// If Valkyrien Skies 2 is installed: tell VS2 that our seat is a normal
+		// world entity, so VS2 carries it with the ship. Also done on the server.
+		VS2Compat.init();
+
 		SitConfig.load();
 
 		toggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(

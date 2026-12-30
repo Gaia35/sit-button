@@ -141,6 +141,20 @@ cannot stop the mod from loading. If VS2 is loaded but its ship functions are
 missing, Sit Button does not spawn a seat on a ship: it sends you a message
 instead, and sitting on land still works.
 
+One VS2 rule matters here: VS2 treats an entity as a "shipyard entity" when
+its class name has "SeatEntity" or its id has the word "seat" or "chair".
+VS2 does not drag shipyard entities with a ship. Our entity is called
+`SeatEntity` with the id `sitbutton:seat`, so at first VS2 did not drag it
+and the ship sailed away from the seat. Sit Button now tells VS2 that the
+seat is a normal world entity (the same handling a player or a mob uses):
+the mod ships the data file `data/sitbutton/vs_entities/seat.json` with
+`{"handler": "valkyrienskies:default"}`, which is VS2's own data pack setting
+for entity handlers, and it also makes the same pairing at startup on the
+client and the server. The ship check under the seat's feet also accepts the
+ship when the seat is a little above the deck (inside the ship's hull box in
+ship space), so a small settle after sitting or a jump landing keeps the
+carry.
+
 Leaving and joining: when a player leaves the game, sitting ends and the seat
 is removed. A seat also removes itself as soon as its last passenger leaves,
 and a seat is never written into the world save. Vanilla player data can
@@ -173,19 +187,19 @@ movement and does not apply normal walking checks. This means no false
 
 ## Download and install on the client
 
-Get the files from the [v1.1.0 release](../../releases/tag/v1.1.0):
+Get the files from the [v1.1.1 release](../../releases/tag/v1.1.1):
 
-- `sitbutton-1.1.0.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.1.0.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.1.1.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.1.1.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.1.0.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.1.1.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.1.0.jar` in your `mods` folder.
+3. Put `sitbutton-1.1.1.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -195,6 +209,29 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.1.1
+
+- **Fixed sitting on Valkyrien Skies 2 ships: the seat now goes with the
+  ship.** The cause was a VS2 rule, not the drag call: VS2 treats any entity
+  whose class name has "SeatEntity" or whose id has the word "seat" or
+  "chair" as a "shipyard entity", and VS2 never drags shipyard entities with
+  a ship. Our entity was `SeatEntity` with the id `sitbutton:seat`, so the
+  drag call did nothing and the ship sailed away from the seat. Sit Button
+  now pairs the seat with VS2's normal world entity handler (what players and
+  mobs use): with the data file `data/sitbutton/vs_entities/seat.json` (VS2's
+  own data pack setting) and the same pairing at startup on the client and
+  the server. VS2 now drags the seat with the ship.
+- The ship check under the seat's feet now also accepts the ship when the
+  seat is a little above the deck (feet inside the ship's hull box in ship
+  space). A small settle after sitting, or landing from a jump, no longer
+  drops the ship carry.
+- No change to the sit path: a small drop onto the seat (for example sitting
+  on a slab) does not stand the player up. The mod stands you up only on the
+  sit key, a new press of the jump key while seated, or sneak.
+- 1.1.0 stays: falling while sitting is the 1.0.3 code, jump and sit keeps
+  momentum, space stands you up, logout and login leave you standing, beds,
+  slabs, stairs, slow shuffle, Eureka Armada ships.
 
 ### 1.1.0
 
@@ -304,7 +341,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.1.0.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.1.1.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from

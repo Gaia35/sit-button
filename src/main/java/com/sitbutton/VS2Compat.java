@@ -9,6 +9,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -24,9 +25,16 @@ import net.minecraft.world.World;
  * any entity with a "last ship stood on" by the ship's movement every tick. The interface has a
  * helper for this: vs$dragImmediately(Ship).
  *
- * This class finds the ship under an entity with VS2's own "ships near entity feet" query and
- * then calls vs$dragImmediately on the seat. All VS2 calls use reflection, so the mod still
- * builds and runs without VS2, and a changed VS2 version cannot stop the game.
+ * VS2 does not drag every entity, though. VSEntityManager checks the entity's class name and id:
+ * if the class name contains "SeatEntity", or the id contains the word "seat" or "chair", VS2
+ * treats the entity as a "shipyard entity" (DefaultShipyardEntityHandler), and EntityDragger
+ * skips shipyard entities. Our entity was called SeatEntity with the id sitbutton:seat, so VS2
+ * never dragged it. To fix this, this class pairs the seat entity type with VS2's normal world
+ * entity handler (WorldEntityHandler) at startup. The mod also ships the data file
+ * data/sitbutton/vs_entities/seat.json, which is VS2's own data pack way to set the same thing.
+ *
+ * All VS2 calls use reflection, so the mod still builds and runs without VS2, and a changed
+ * VS2 version cannot stop the game.
  */
 public final class VS2Compat {
 	private static final boolean VS2_LOADED = FabricLoader.getInstance().isModLoaded("valkyrienskies");
@@ -45,11 +53,18 @@ public final class VS2Compat {
 	private static Method vecY;
 	private static Method vecZ;
 	private static Method dragImmediately;
+	private static Method getShipAABB;
+	private static Method aabbMinX;
+	private static Method aabbMinY;
+	private static Method aabbMinZ;
+	private static Method aabbMaxX;
+	private static Method aabbMaxY;
+	private static Method aabbMaxZ;
 
 	private VS2Compat() {
 	}
 
-	private static synchronized void init() {
+	public static synchronized void init() {
 		if (checked) {
 			return;
 		}
@@ -82,12 +97,47 @@ public final class VS2Compat {
 			Class<?> matrix = Class.forName("org.joml.Matrix4dc");
 			transformPosition = matrix.getMethod("transformPosition", vec3dc, vec3d);
 
+			// Ship hull box in ship space, for the "seat a little above the deck" check.
+			getShipAABB = shipClass.getMethod("getShipAABB");
+			Class<?> aabb = Class.forName("org.joml.primitives.AABBic");
+			aabbMinX = aabb.getMethod("minX");
+			aabbMinY = aabb.getMethod("minY");
+			aabbMinZ = aabb.getMethod("minZ");
+			aabbMaxX = aabb.getMethod("maxX");
+			aabbMaxY = aabb.getMethod("maxY");
+			aabbMaxZ = aabb.getMethod("maxZ");
+
 			Class<?> provider = Class.forName("org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider");
 			dragImmediately = provider.getMethod("vs$dragImmediately", shipClass);
 
 			available = true;
 		} catch (Throwable error) {
 			SitButton.LOGGER.warn("Sit Button: Valkyrien Skies 2 support is off: {}", error.toString());
+		}
+		if (available) {
+			pairSeatAsWorldEntity();
+		}
+	}
+
+	/**
+	 * VS2 gives an entity "shipyard" handling when its class name has "SeatEntity" or its id has
+	 * the word "seat" or "chair", and VSEntityManager.isShipyardEntity stops EntityDragger from
+	 * dragging it. Pair our entity type with WorldEntityHandler (the handler players and mobs
+	 * use) so VS2 drags the seat with the ship. The data file data/sitbutton/vs_entities/seat.json
+	 * does the same thing through VS2's own data pack loader; this call covers both sides at once.
+	 */
+	private static void pairSeatAsWorldEntity() {
+		try {
+			Class<?> manager = Class.forName("org.valkyrienskies.mod.common.entity.handling.VSEntityManager");
+			Object managerInstance = manager.getField("INSTANCE").get(null);
+			Class<?> handlerType = Class.forName("org.valkyrienskies.mod.common.entity.handling.VSEntityHandler");
+			Class<?> worldHandlerClass = Class.forName("org.valkyrienskies.mod.common.entity.handling.WorldEntityHandler");
+			Object worldHandler = worldHandlerClass.getField("INSTANCE").get(null);
+			Method pair = manager.getMethod("pair", EntityType.class, handlerType);
+			pair.invoke(managerInstance, SitButton.SEAT, worldHandler);
+		} catch (Throwable error) {
+			SitButton.LOGGER.warn(
+					"Sit Button: could not pair the seat with VS2 world entity handling: {}", error.toString());
 		}
 	}
 
@@ -114,9 +164,16 @@ public final class VS2Compat {
 	}
 
 	/**
-	 * Returns the VS2 ship the entity stands on, or null. Uses VS2's own check: a ship whose
-	 * world area is near the entity's feet, and a non-air ship block just below the feet in
-	 * ship space (so slabs, stairs, thin trapdoors, and fences all count).
+	 * Returns the VS2 ship the entity stands on, or null.
+	 *
+	 * VS2's own "ships near entity feet" query gives the ships near the feet. For each one the
+	 * feet point is changed into ship space:
+	 *  1. a non-air ship block just below the feet (catches slabs, stairs, thin trapdoors), or
+	 *     the lower probe VS2 uses for fences and edges, means the entity stands on the ship;
+	 *  2. if both are air, the entity is accepted when the feet point is inside the ship's hull
+	 *     box in ship space. This keeps the carry when the seat is a little above the deck (a
+	 *     small settle after sitting, or just after a jump), so the ship does not sail out from
+	 *     under the seat.
 	 */
 	public static Object findShipStandingOn(Entity entity) {
 		init();
@@ -146,6 +203,10 @@ public final class VS2Compat {
 				if (isShipBlockAt(world, worldToShip, x, feetY - 0.5, z)) {
 					return ship;
 				}
+				// Seat a little above the deck: inside the hull box in ship space.
+				if (isInsideHull(ship, worldToShip, x, feetY, z)) {
+					return ship;
+				}
 			}
 		} catch (Throwable error) {
 			disable(error);
@@ -153,18 +214,42 @@ public final class VS2Compat {
 		return null;
 	}
 
-	private static boolean isShipBlockAt(World world, Object worldToShip, double x, double y, double z)
-			throws Exception {
+	private static Vec3d toShipSpace(Object worldToShip, double x, double y, double z) throws Exception {
 		Object global = newVector.newInstance(x, y, z);
 		Object local = newVector.newInstance(0.0, 0.0, 0.0);
 		transformPosition.invoke(worldToShip, global, local);
-		double lx = (Double) vecX.invoke(local);
-		double ly = (Double) vecY.invoke(local);
-		double lz = (Double) vecZ.invoke(local);
+		return new Vec3d((Double) vecX.invoke(local), (Double) vecY.invoke(local), (Double) vecZ.invoke(local));
+	}
+
+	private static boolean isShipBlockAt(World world, Object worldToShip, double x, double y, double z)
+			throws Exception {
+		Vec3d local = toShipSpace(worldToShip, x, y, z);
 		// VS2 makes the world return the ship's blocks at ship-space positions.
-		BlockPos pos = BlockPos.ofFloored(lx, ly, lz);
+		BlockPos pos = BlockPos.ofFloored(local.x, local.y, local.z);
 		BlockState state = world.getBlockState(pos);
 		return !state.isAir();
+	}
+
+	/** True if the feet point, in ship space, is inside the ship's hull box. */
+	private static boolean isInsideHull(Object ship, Object worldToShip, double x, double feetY, double z)
+			throws Exception {
+		Object aabb = getShipAABB.invoke(ship);
+		if (aabb == null) {
+			return false;
+		}
+		double minX = ((Number) aabbMinX.invoke(aabb)).doubleValue();
+		double minY = ((Number) aabbMinY.invoke(aabb)).doubleValue();
+		double minZ = ((Number) aabbMinZ.invoke(aabb)).doubleValue();
+		double maxX = ((Number) aabbMaxX.invoke(aabb)).doubleValue();
+		double maxY = ((Number) aabbMaxY.invoke(aabb)).doubleValue();
+		double maxZ = ((Number) aabbMaxZ.invoke(aabb)).doubleValue();
+		Vec3d local = toShipSpace(worldToShip, x, feetY, z);
+		// AABBic uses block indices, so the hull spans [min, max + 1] on X and Z.
+		// X and Z are tight (no extra reach) so sitting next to a ship does not attach.
+		// Y is a small band: feet on the deck are at maxY + 1, and a small settle stays in it.
+		return local.x >= minX - 0.05 && local.x <= maxX + 1.05
+				&& local.z >= minZ - 0.05 && local.z <= maxZ + 1.05
+				&& local.y >= minY - 0.5 && local.y <= maxY + 2.0;
 	}
 
 	/**
