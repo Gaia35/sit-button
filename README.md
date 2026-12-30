@@ -49,24 +49,38 @@ also written to this file. Example file:
   person.
 - Press the key again: you stand up and can walk again.
 - Pressing sneak while seated also stands you up (normal riding behavior).
+- **Falling:** if you sit while falling, you keep falling with gravity, at
+  the same speed. When you land while sitting, normal fall damage applies:
+  a fall that would kill you standing kills you sitting. If you stand up in
+  mid-air, you keep falling and take normal fall damage when you land.
+- On the ground you stay put and do not slide.
+- Water: the seat floats, so you do not sink to the bottom.
 - If you die, leave the game, or the seat disappears, you are back on your
   feet cleanly. Seats with nobody in them are removed automatically.
 
 ## How it works
 
-The server spawns an invisible, push-free, gravity-free "seat" entity at the
-block you stand on and makes your player ride it. The game already knows how
-to sit a passenger on a vehicle, so the pose, camera, and third-person view
-come from vanilla riding code. The seat never moves. Standing up removes the
-seat.
+The server spawns an invisible "seat" entity at your feet and makes your
+player ride it. The game already knows how to sit a passenger on a vehicle,
+so the pose, camera, and third-person view come from vanilla riding code.
+Standing up removes the seat.
 
-The seat has an empty client renderer, so it draws nothing. A custom entity
-type needs a renderer: without one, the game crashes when it tries to draw
-the seat.
+The seat falls like a player: each tick it gets the same gravity as a player,
+moves with block collision, and has the same air drag. The game's normal
+movement code counts the fall distance on the seat and, on landing, asks the
+seat for fall damage. The seat passes that fall distance to its passenger, so
+the player takes the same fall damage (and can die the same way) as if they
+had landed standing up. If the player stands up in mid-air, the seat gives
+the fall distance and falling speed back to the player, and normal falling
+and landing damage continue.
 
 Because the player is a passenger, the server treats movement as vehicle
 movement and does not apply normal walking checks. This means no false
 "moved too quickly" kicks.
+
+The seat has an empty client renderer, so it draws nothing. A custom entity
+type needs a renderer: without one, the game crashes when it tries to draw
+the seat.
 
 The key press is sent to the server as a small packet, and the server decides
 whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
@@ -80,19 +94,20 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 
 ## Download and install on the client
 
-Get the files from the [v1.0.1 release](../../releases/tag/v1.0.1):
+Get the files from the [v1.0.2 release](../../releases/tag/v1.0.2):
 
-- `sitbutton-1.0.1.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.1.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.0.2.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.2.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.1.jar` before you put it in your `mods` folder.**
-- Remove any older `sitbutton-1.0.0.jar` from your `mods` folder first.
+  `sitbutton-1.0.2.jar` before you put it in your `mods` folder.**
+- Remove any older `sitbutton-1.0.0.jar` or `sitbutton-1.0.1.jar` from your
+  `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.1.jar` in your `mods` folder.
+3. Put `sitbutton-1.0.2.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -102,6 +117,18 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.0.2
+
+- Fixed sitting in mid-air. The seat used to stay where it was spawned, so a
+  falling player hung in the air. The seat now falls with the player: it has
+  gravity, collides with blocks, and has the same air drag as a player.
+- Fall damage now applies while sitting. Landing while seated uses the normal
+  landing code and the normal fall damage for the player, including death.
+- Standing up in mid-air gives the fall distance and falling speed back to
+  the player, so the fall and its damage continue as normal.
+- Sitting on the ground is unchanged: you stay put and do not slide.
+- In water the seat floats instead of sinking.
 
 ### 1.0.1
 
@@ -143,7 +170,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.1.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.0.2.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
