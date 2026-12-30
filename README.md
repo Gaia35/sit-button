@@ -70,7 +70,9 @@ also written to this file. Example file:
   a fall that would kill you standing kills you sitting. If you stand up in
   mid-air, you keep falling and take normal fall damage when you land.
   Shuffling off a ledge makes you fall too. In the air you keep falling; the
-  movement keys only move you on the ground.
+  movement keys only move you on the ground. A fall while seated moves the
+  same as a fall standing up: the client runs the fall itself every tick, so
+  the move stays smooth from the first tick to the ground.
 - On the ground with no key pressed you stay put and do not slide.
 - Water: the seat floats, so you do not sink to the bottom.
 - **Logging out while seated:** if you leave the game or leave the world while
@@ -81,8 +83,10 @@ also written to this file. Example file:
   and you can stand up again as usual. This uses VS2's own ship-carry function
   and was written against VS2 2.4.205 on Minecraft 1.21.11. It also works with
   Eureka Armada: Eureka moves the ship with ship physics, and the seat follows
-  the ship's movement every tick. VS2 is optional: the mod runs and sits
-  normally without it.
+  the ship's movement every tick. The seated player also stays steady on a
+  moving ship: VS2 places the camera and the player model from the ship's
+  smooth render position every frame, the same way it does for its own helm
+  seats. VS2 is optional: the mod runs and sits normally without it.
 - If you die, leave the game, or the seat disappears, you are back on your
   feet cleanly. Seats with nobody in them are removed automatically.
 
@@ -120,9 +124,13 @@ the more downward of your value and its own last value, so a fall never starts
 with zero speed. On the ground the seat starts still, as in 1.0.3.
 
 For the slow shuffle, the client sends the direction of the movement keys to
-the server (the direction you look in). The server checks the values, then
-moves the seat slowly with normal block collision while the player is on the
-ground. The player stays a passenger, so the seated pose and the fall rules
+the server every tick while you are seated (the direction you look in). The
+seated player's own ground flag is not used: a passenger does not collide
+with blocks, so that flag can stay false on the ground and on a ship. The
+server checks the values, then moves the seat slowly with normal block
+collision only while the seat is on the ground (also when the seat rests on a
+ship deck); in the air the shuffle input is ignored and the seat keeps
+falling. The player stays a passenger, so the seated pose and the fall rules
 do not change.
 
 For ships, VS2 keeps a ship's blocks in its own ship space, so the server
@@ -154,6 +162,37 @@ client and the server. The ship check under the seat's feet also accepts the
 ship when the seat is a little above the deck (inside the ship's hull box in
 ship space), so a small settle after sitting or a jump landing keeps the
 carry.
+
+Smooth sitting on a ship: VS2 draws a ship with the ship's render position,
+which VS2 updates every frame. A player riding a VS2 seat (for example a helm)
+gets the same smooth motion, because that seat tells VS2 where the rider sits
+on the ship (VS2's ShipMountedToDataProvider) and VS2 then places the camera
+and the player model from the ship's render position every frame. Sit
+Button's seat does the same on the client: with VS2 installed, the client seat
+is a small subclass (Vs2ClientSeat) that tells VS2 the ship and the spot where
+the rider sits in ship space. Without it, the sitting player moved only when
+server updates arrived while the ship was drawn smoothly, so the player looked
+like a lower frame rate and jumped to the right spot. The server seat is
+unchanged. The two VS2 types this needs are compile-only copies in src/vs2stub;
+they are not in the jar, and the real VS2 classes are used at run time.
+
+That spot must match vanilla riding: vanilla puts a passenger at the vehicle's
+riding position minus the passenger's own vehicle attachment point (for a
+player that point is 0.6 blocks up). So on land the seated player sits 0.6
+blocks below the seat's origin, and the camera too. VS2 places the rider
+exactly at the spot the seat reports and does not subtract that point, so the
+mod subtracts it itself before it changes the point into ship space. Without
+that, the sitting player and camera on a ship were 0.6 blocks too high while
+sitting on land was right.
+
+Falling while seated: the seat is moved by the server, so a seated fall used
+to move only when a server update arrived, and the faster the fall, the bigger
+each step. Standing up is smooth because the client runs the fall itself every
+tick. Now the client does the same for the seat while it is in the air: it
+runs the same gravity, block move, and air drag as the server, so a seated
+fall moves smoothly like a normal fall. The server is still in charge when
+the seat is on the ground, in water, on a VS2 ship, or when the server moves
+the seat sideways (a push or a correction).
 
 Leaving and joining: when a player leaves the game, sitting ends and the seat
 is removed. A seat also removes itself as soon as its last passenger leaves,
@@ -187,19 +226,19 @@ movement and does not apply normal walking checks. This means no false
 
 ## Download and install on the client
 
-Get the files from the [v1.1.1 release](../../releases/tag/v1.1.1):
+Get the files from the [v1.1.3 release](../../releases/tag/v1.1.3):
 
-- `sitbutton-1.1.1.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.1.1.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.1.3.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.1.3.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.1.1.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.1.3.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.1.1.jar` in your `mods` folder.
+3. Put `sitbutton-1.1.3.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -209,6 +248,55 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.1.3
+
+- **Fixed sitting height on a VS2 ship: the seated player is now 0.6 blocks
+  lower, on the same spot as on land.** Vanilla puts a riding player at the
+  seat's riding position minus the player's own vehicle attachment point
+  (0.6 blocks up), so on land the seated player and camera are 0.6 blocks
+  below the seat's origin. VS2's ship path places the rider exactly at the
+  spot the seat reports and does not subtract that point. The 1.1.2 ship
+  mount reported the seat's origin, so the player sat 0.6 blocks too high on
+  ships (about one block) while land was right. The mount point now subtracts
+  the passenger's vehicle attachment point first, the same math vanilla
+  riding uses.
+- **Fixed the slow shuffle: W, A, S, D work again while seated, on land and
+  on a ship.** 1.1.2 sent the shuffle packet only when the seated player's
+  own ground flag was true. A player riding a vehicle does not collide with
+  blocks, so that flag can stay false, and the shuffle packet was almost
+  never sent. The client now sends the shuffle direction every tick while you
+  are seated, as in 1.1.1. The server still uses it only when the seat is on
+  the ground (also on a ship deck) and ignores it in the air.
+- 1.1.2 stays: a seated fall runs on the client every tick (smooth like a
+  standing fall), and sitting on a moving VS2 ship is smooth (VS2 places the
+  camera and player model from the ship's render position every frame).
+- 1.1.0 and 1.1.1 stay: sitting in the air keeps falling (1.0.3 code), jump
+  and sit keeps momentum, space stands you up, logout and login leave you
+  standing, beds/slabs/stairs, slow shuffle, Eureka Armada ships.
+
+### 1.1.2
+
+- **Falling while seated now moves like a normal fall.** The seat is moved by
+  the server, so a seated fall used to move only when a server update arrived,
+  and the faster the fall, the bigger each step was. Now the client runs the
+  same gravity, block move, and air drag for the seat itself while it is in
+  the air. The server still owns the seat on the ground, in water, on a VS2
+  ship, and when it moves the seat sideways. The client also no longer sends
+  the slow shuffle packet while in the air (the server ignores it there).
+- **Sitting on a moving VS2 ship is now smooth.** VS2 draws the ship every
+  frame with the ship's render position, and it does the same for a rider of
+  its own seats (the camera and the player model follow the ship's render
+  position every frame). Sit Button's seat now gives VS2 the same data on the
+  client (a small client-only `Vs2ClientSeat` subclass that implements VS2's
+  `ShipMountedToDataProvider`). Before, the sitting player moved only on server
+  updates, so the ship looked smooth while the sitting player jumped to the
+  right spot a few times a second.
+- No change to the sit path or to the 1.1.1 ship fix (VS2 now drags the seat
+  with the ship).
+- 1.1.0 and 1.1.1 stay: sitting in the air keeps falling (1.0.3 code), jump
+  and sit keeps momentum, space stands you up, logout and login leave you
+  standing, beds/slabs/stairs, slow shuffle, Eureka Armada ships.
 
 ### 1.1.1
 
@@ -341,7 +429,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.1.1.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.1.3.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
