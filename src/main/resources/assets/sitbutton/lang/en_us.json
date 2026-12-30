@@ -1,4 +1,13 @@
 {
 	"key.category.sitbutton.main": "Sit Button",
-	"key.sitbutton.toggle": "Sit / Stand"
+	"key.sitbutton.toggle": "Sit / Stand",
+	"screen.sitbutton.config.title": "Sit Button Settings",
+	"screen.sitbutton.config.open": "Sit Button...",
+	"screen.sitbutton.config.key": "Key: %s",
+	"screen.sitbutton.config.listening": "Press a key or mouse button... (Esc to cancel)",
+	"screen.sitbutton.config.current": "Current sit key: %s",
+	"screen.sitbutton.config.hint": "Click the key button, then press the new key or mouse button.",
+	"screen.sitbutton.config.listening_hint": "Press the key or mouse button you want to use for sitting.",
+	"screen.sitbutton.config.reset": "Reset to V",
+	"screen.sitbutton.config.done": "Done"
 }

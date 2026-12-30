@@ -9,7 +9,37 @@ toggle, not a hold: crouching is not used at all.
 
 - Default key: **V**
 - Category in the Controls menu: **Sit Button** (its own category)
-- Change it in Options -> Controls -> Key Binds -> **Sit Button** -> **Sit / Stand**
+
+### Change the key in the Controls menu
+
+1. Open Options -> Controls -> Key Binds.
+2. Scroll to the **Sit Button** category.
+3. Click **Sit / Stand**, then press the key or mouse button you want.
+   Press Escape to cancel the change.
+
+### Sit Button settings screen
+
+There is also a small screen just for this mod. Open it in either way:
+
+- Run `/sitbutton config` in chat. This is a client-side command, so it
+  works in singleplayer, on LAN, and on servers (with or without the mod).
+  `/sitbutton` alone does the same.
+- Or click the **Sit Button...** button at the top right of the Key Binds
+  screen (Options -> Controls -> Key Binds).
+
+The screen shows the current sit key. Click the key button, then press a new
+key or mouse button. Escape cancels the change. **Reset to V** sets the key
+back to V. **Done** closes the screen.
+
+The key is saved in `config/sitbutton.json` and is loaded at game start, so it
+stays after you close the game. A change made in the vanilla Key Binds menu is
+also written to this file. Example file:
+
+```json
+{
+  "key": "key.keyboard.v"
+}
+```
 
 ## What it does
 
@@ -44,7 +74,16 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 - Fabric API 0.141.3+1.21.11 or newer
 - Java 21
 
-## Install on the client
+## Download and install on the client
+
+Get the files from the [v1.0.0 release](../../releases/tag/v1.0.0):
+
+- `sitbutton-1.0.0.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.0.jar.txt` - the exact same file, only named `.txt` so it
+  can be sent and downloaded through Messenger. **Rename it back to
+  `sitbutton-1.0.0.jar` before you put it in your `mods` folder.**
+
+Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
@@ -67,7 +106,8 @@ mod cannot sit players.
 - A Fabric server with Sit Button and Fabric API: works for any player who
   also has the mod on their client. Players without the mod can still join
   and play normally, but they cannot sit and will not see a custom seat.
-- No config file is needed. The mod has no options besides the key binding.
+- No server config is needed. The only setting is the key, and it is kept on
+  each client in `config/sitbutton.json`.
 
 ## Build
 
