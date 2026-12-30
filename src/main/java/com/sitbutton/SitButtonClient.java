@@ -27,6 +27,9 @@ public class SitButtonClient implements ClientModInitializer {
 
 	private static KeyBinding toggleKey;
 
+	/** Jump key state last tick, for "jump stands you up" without using the press queue. */
+	private static boolean jumpWasDown;
+
 	@Override
 	public void onInitializeClient() {
 		// The seat is invisible, but it still needs a renderer. A custom entity
@@ -48,17 +51,28 @@ public class SitButtonClient implements ClientModInitializer {
 		}
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			// Track the jump key state every tick, also when standing or not in a
+			// world. Only a fresh press while seated stands the player up. Do NOT
+			// use jumpKey.wasPressed() here: its queue keeps the space press from
+			// the jump that got you into the air, and that would stand you up the
+			// moment you sit down after a jump.
+			boolean jumpDown = client.currentScreen == null && client.options.jumpKey.isPressed();
+			boolean jumpPressedNow = jumpDown && !jumpWasDown;
+			jumpWasDown = jumpDown;
+
 			if (client.player == null || client.getNetworkHandler() == null) {
 				return;
 			}
 
+			boolean pressedSitKey = false;
 			while (toggleKey.wasPressed()) {
 				sendToggle(client);
+				pressedSitKey = true;
 			}
 
 			if (client.player.getVehicle() instanceof SeatEntity) {
 				// Press the jump key while seated to stand up (like sneak does).
-				if (client.options.jumpKey.wasPressed()) {
+				if (jumpPressedNow && !pressedSitKey) {
 					sendToggle(client);
 				}
 

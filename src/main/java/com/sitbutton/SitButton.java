@@ -2,6 +2,7 @@ package com.sitbutton;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
@@ -48,6 +49,16 @@ public class SitButton implements ModInitializer {
 					seat.setShuffleInput(payload.x(), payload.z());
 				}
 			});
+		});
+
+		// Leaving the game while seated ends sitting and removes the seat.
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			SitManager.onPlayerLeave(handler.player);
+		});
+
+		// Joining the game always starts standing: clear any leftover seat riding.
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			SitManager.onPlayerJoin(handler.player);
 		});
 	}
 }

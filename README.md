@@ -51,7 +51,8 @@ also written to this file. Example file:
 - Pressing sneak while seated also stands you up (normal riding behavior).
 - Pressing the jump key (space bar by default) while seated also stands you up,
   on the ground and in the air. The jump key does not jump while you sit; it
-  only stands you up.
+  only stands you up. Only a new press of the jump key counts: the space press
+  you used to jump does not stand you up when you sit down.
 - **Jump and sit:** you can press the sit key in the air while jumping or
   sprint jumping. You sit right then and keep your forward and upward speed,
   so you fly through the air seated. You land sitting and stay seated until
@@ -72,6 +73,9 @@ also written to this file. Example file:
   movement keys only move you on the ground.
 - On the ground with no key pressed you stay put and do not slide.
 - Water: the seat floats, so you do not sink to the bottom.
+- **Logging out while seated:** if you leave the game or leave the world while
+  sitting, sitting ends. The seat is removed, and when you log back in you are
+  standing. This also works on a ship.
 - **Valkyrien Skies 2 ships:** if you stand on the deck of a ship, sit down
   and the seat rides that ship. You move with the ship, you stay on the deck,
   and you can stand up again as usual. This uses VS2's own ship-carry function
@@ -104,7 +108,22 @@ seat for fall damage. The seat passes that fall distance to its passenger, so
 the player takes the same fall damage (and can die the same way) as if they
 had landed standing up. If the player stands up in mid-air, the seat gives
 the fall distance and falling speed back to the player, and normal falling
-and landing damage continue.
+and landing damage continue. This falling code is unchanged from 1.0.3.
+
+For a sit press, the client sends your position, your speed, and whether you
+are on the ground along with the key press. The server starts the seat at that
+position with that speed (after clamping the values to small limits). So a
+press in mid-air starts the seat where you are right now, not at the server's
+older copy of your position, and the jump's forward speed (sprint included)
+and upward speed go into the seat. For the vertical speed, the server takes
+the more downward of your value and its own last value, so a fall never starts
+with zero speed. On the ground the seat starts still, as in 1.0.3.
+
+For the slow shuffle, the client sends the direction of the movement keys to
+the server (the direction you look in). The server checks the values, then
+moves the seat slowly with normal block collision while the player is on the
+ground. The player stays a passenger, so the seated pose and the fall rules
+do not change.
 
 For ships, VS2 keeps a ship's blocks in its own ship space, so the server
 world has no blocks at the ship's world position. VS2 carries ordinary
@@ -122,30 +141,25 @@ cannot stop the mod from loading. If VS2 is loaded but its ship functions are
 missing, Sit Button does not spawn a seat on a ship: it sends you a message
 instead, and sitting on land still works.
 
-For a sit press, the client sends your position, your speed, and whether you
-are on the ground along with the key press. The server starts the seat at that
-position with that speed (after clamping the values to small limits). So a
-press in mid-air starts the seat where you are right now, not at the server's
-older copy of your position, and the jump's forward speed (sprint included)
-and upward speed go into the seat. On the ground the seat starts still, as
-before. This removes the pull-back that used to happen when sitting in a jump.
+Leaving and joining: when a player leaves the game, sitting ends and the seat
+is removed. A seat also removes itself as soon as its last passenger leaves,
+and a seat is never written into the world save. Vanilla player data can
+hold a "root vehicle" (the thing you ride), so a save made during a crash
+could still point at a seat. On login, Sit Button clears any seat riding:
+the player stands and the seat is removed. If the mod is removed and a player
+save still points at a seat, the game finds no seat entity for it and the
+player simply stands.
 
-For the slow shuffle, the client sends the direction of the movement keys to
-the server (the direction you look in). The server checks the values, then
-moves the seat slowly with normal block collision while the player is on the
-ground. The player stays a passenger, so the seated pose and the fall rules
-do not change.
-
-Because the player is a passenger, the server treats movement as vehicle
-movement and does not apply normal walking checks. This means no false
-"moved too quickly" kicks.
+The key press is sent to the server as a small packet, and the server decides
+whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 
 The seat has an empty client renderer, so it draws nothing. A custom entity
 type needs a renderer: without one, the game crashes when it tries to draw
 the seat.
 
-The key press is sent to the server as a small packet, and the server decides
-whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
+Because the player is a passenger, the server treats movement as vehicle
+movement and does not apply normal walking checks. This means no false
+"moved too quickly" kicks.
 
 ## Requirements
 
@@ -159,19 +173,19 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 
 ## Download and install on the client
 
-Get the files from the [v1.0.5 release](../../releases/tag/v1.0.5):
+Get the files from the [v1.1.0 release](../../releases/tag/v1.1.0):
 
-- `sitbutton-1.0.5.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.5.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.1.0.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.1.0.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.5.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.1.0.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.5.jar` in your `mods` folder.
+3. Put `sitbutton-1.1.0.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -182,46 +196,44 @@ send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
 
-### 1.0.5
+### 1.1.0
 
-- Jump and sit. You can press the sit key in the air while jumping or sprint
-  jumping. The seat starts where you pressed the key and takes your speed, so
-  you keep the jump's forward and upward momentum, fly through the air seated,
-  and land sitting. You stay seated after landing until you press the key
-  again (or sneak or space). Pressing the key again in the air stands you up
-  and you fall normally.
-- Fixed the small lag spike and pull-back when sitting in a jump. The seat
-  used to be created on the server at the server's older copy of your
-  position, which is behind you by the network delay and one tick. In a jump
-  that pulled you back to the old spot every time you pressed the key, so
-  pressing sit again and again while jumping snapped you back each time. The
-  sit press now carries your current position, speed, and ground state, so the
-  seat starts exactly there and the key can be pressed again and again.
-- Fast presses are safe: each press is handled in order, two presses in the
-  air sit and then stand (no extra seat), and empty seats still remove
-  themselves.
-- Eureka Armada check: Eureka steers ships with VS2 ship physics, which moves
-  the ship; the seat follows the ship's movement each tick, so the 1.0.4 ship
-  support also works with Eureka. No Eureka-specific code was needed.
-- 1.0.4 behavior stays: jump or space stands you up, non-full blocks, slow
-  shuffle, falling and fall damage while sitting, water floating, VS2 ships.
+This version is built from the 1.0.3 code, because 1.0.3 was the last version
+where falling while sitting worked well for you. 1.0.4 and 1.0.5 are replaced
+by this version.
 
-### 1.0.4
-
-- Jump to stand up. Pressing the jump key (space bar by default) while sitting
-  now stands you up, the same way sneak does. It works on the ground and in
-  the air. The jump key does not jump while you sit.
-- Sitting on Valkyrien Skies 2 ships. A seat on a moving ship used to fall
-  through the deck, because the ship's blocks are in VS2 ship space and not in
-  the server world. The seat now uses VS2's own ship-carry function
-  (`vs$dragImmediately(Ship)`) while it stands on a ship block, so it rides
-  the ship and you stay on the deck. Written against VS2 2.4.205 on Minecraft
-  1.21.11. VS2 stays optional.
-- Safe fallback: if VS2 is loaded but the ship functions are missing, no seat
-  is spawned while you stand on a ship (you get a short message), so you do
-  not fall through the deck.
-- 1.0.3 behavior stays: non-full blocks (beds, slabs, stairs, thin trapdoors),
-  slow shuffle, falling and fall damage while sitting, water floating.
+- **Fixed the bug that broke sitting in the air.** 1.0.4 and 1.0.5 checked the
+  jump key with the game's "was pressed" queue to stand you up. That queue
+  keeps the space press you used to jump, so when you sat down after a jump
+  the old space press stood you straight back up. That is why you saw a spike,
+  sat, got stood up again, and could not fall while sitting. Now the mod
+  watches the jump key itself and stands you up only on a new space press
+  while you are seated.
+- Space (jump) still stands you up while seated, on the ground and in the air.
+- Jump and sit: press the sit key in the air while jumping or sprint jumping.
+  The seat starts where you pressed the key and takes your speed, so you keep
+  the jump's forward and upward speed, fly through the air seated, and land
+  sitting. You stay seated until you press the key again (or sneak or space).
+  Pressing the key again in the air stands you up and you fall normally.
+- The sit press sends your current position, speed, and ground state, so the
+  seat starts exactly at your spot and no longer pulls you back to the
+  server's older position. For a fall, the seat starts with the faster of
+  your vertical speed and the server's last value, so a fall is never lost.
+- Falling while sitting is the 1.0.3 code: sit in the air keeps falling at
+  your speed, fall damage applies, a lethal fall kills, standing up in the air
+  keeps the fall.
+- Logging out while seated: leaving the game or the world ends sitting and
+  removes the seat. When you log back in you are standing, also after sitting
+  on a VS2 ship. On login, any leftover seat riding is cleared.
+- The seat is never written into the world save, and it removes itself when
+  its last passenger leaves. If the mod is removed later, a player save that
+  points at a seat finds no seat and the player stands.
+- Valkyrien Skies 2 ships: the seat rides the ship through VS2's own
+  `vs$dragImmediately(Ship)` helper, the same as 1.0.4. Eureka Armada moves
+  ships with VS2 ship physics, so the seat follows a ship steered with the
+  Eureka helm. VS2 stays optional.
+- 1.0.3 behavior stays: beds, slabs, stairs, thin trapdoors, slow shuffle,
+  water floating.
 
 ### 1.0.3
 
@@ -292,7 +304,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.5.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.1.0.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from

@@ -93,6 +93,17 @@ public class SeatEntity extends Entity {
 	}
 
 	/**
+	 * A seat is only useful while a player sits in it. It is never written to
+	 * the world save, so no seat can be left behind in a save. If the mod is
+	 * removed later, a player save that points at a seat just finds no seat and
+	 * the player stands.
+	 */
+	@Override
+	public boolean shouldSave() {
+		return false;
+	}
+
+	/**
 	 * The player sits at the seat's feet (the top of the block under the seat),
 	 * not at the top of the seat's own box.
 	 */
@@ -217,5 +228,11 @@ public class SeatEntity extends Entity {
 		}
 
 		this.fallDistance = 0.0;
+
+		// No passengers left: the seat is not needed any more. Remove it right
+		// away, so leaving the game or sneaking off never leaves an empty seat.
+		if (!this.isRemoved() && this.getPassengerList().isEmpty()) {
+			this.discard();
+		}
 	}
 }
