@@ -25,7 +25,7 @@ public class SitButton implements ModInitializer {
 	public static final EntityType<SeatEntity> SEAT = Registry.register(
 			Registries.ENTITY_TYPE,
 			SEAT_KEY,
-			EntityType.Builder.<SeatEntity>create(SeatEntity::new, SpawnGroup.MISC)
+			EntityType.Builder.<SeatEntity>create((type, world) -> VS2Compat.createSeat(type, world), SpawnGroup.MISC)
 					// Small real box: a zero-width box is skipped by block collision
 					// for every block that is not a full cube (beds, slabs, stairs...).
 					.dimensions(0.6F, 0.4F)

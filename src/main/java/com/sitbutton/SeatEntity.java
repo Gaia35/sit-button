@@ -51,6 +51,15 @@ public class SeatEntity extends Entity {
 	private float shuffleX;
 	private float shuffleZ;
 
+	/** Client only: the seat falls on its own in the air (see tickClient). */
+	private boolean clientFalling;
+	private double clientX;
+	private double clientY;
+	private double clientZ;
+	private double clientVx;
+	private double clientVy;
+	private double clientVz;
+
 	public SeatEntity(EntityType<?> type, World world) {
 		super(type, world);
 	}
@@ -142,6 +151,7 @@ public class SeatEntity extends Entity {
 		super.tick();
 
 		if (this.getEntityWorld().isClient()) {
+			this.tickClient();
 			return;
 		}
 
@@ -160,6 +170,80 @@ public class SeatEntity extends Entity {
 		}
 
 		this.tickSeatMovement();
+	}
+
+	/**
+	 * Client: fall the seat locally while it is in the air.
+	 *
+	 * The seat's motion comes from the server. A normal fall is smooth because
+	 * the client runs the fall itself every tick. A seated fall used to move
+	 * only when a server update arrived, and the faster the fall, the bigger
+	 * each step was. So in the air the client runs the same gravity, block move,
+	 * and air drag as the server. Server updates still win when they disagree
+	 * (landed, in water, on a VS2 ship, pushed sideways).
+	 */
+	private void tickClient() {
+		if (this.isOnGround() || this.isTouchingWater()
+				|| (VS2Compat.isVs2Loaded() && VS2Compat.isOnShip(this))) {
+			// On the ground, in water, or on a VS2 ship: the server or VS2 owns the motion.
+			this.clientFalling = false;
+			return;
+		}
+
+		if (!this.clientFalling) {
+			// Start the local fall from the server's position and speed.
+			Vec3d velocity = this.getVelocity();
+			this.clientX = this.getX();
+			this.clientY = this.getY();
+			this.clientZ = this.getZ();
+			this.clientVx = velocity.x;
+			this.clientVy = velocity.y;
+			this.clientVz = velocity.z;
+			this.clientFalling = true;
+			return;
+		}
+
+		// The server moved the seat sideways (pushed or corrected): follow the server.
+		// The server's vertical position can be older than ours because of network
+		// delay, so only the side position is compared.
+		if (Math.abs(this.getX() - this.clientX) > 0.75 || Math.abs(this.getZ() - this.clientZ) > 0.75) {
+			this.clientFalling = false;
+			return;
+		}
+
+		double prevX = this.clientX;
+		double prevY = this.clientY;
+		double prevZ = this.clientZ;
+
+		// Same step as the server's falling code.
+		this.setPosition(this.clientX, this.clientY, this.clientZ);
+		this.setVelocity(this.clientVx, this.clientVy, this.clientVz);
+		this.applyGravity();
+		this.move(MovementType.SELF, this.getVelocity());
+
+		if (this.isOnGround()) {
+			// Landed: the server owns the position from here.
+			this.clientFalling = false;
+			return;
+		}
+
+		Vec3d moved = this.getVelocity();
+		this.clientVx = moved.x * AIR_DRAG_HORIZONTAL;
+		this.clientVy = moved.y * AIR_DRAG_VERTICAL;
+		this.clientVz = moved.z * AIR_DRAG_HORIZONTAL;
+		this.clientX = this.getX();
+		this.clientY = this.getY();
+		this.clientZ = this.getZ();
+
+		// Draw the seat between last tick's spot and this tick's spot, also when a
+		// server update moved it before this tick.
+		this.setLastPositionAndAngles(new Vec3d(prevX, prevY, prevZ), this.getYaw(), this.getPitch());
+
+		// Keep the sitting player on the seat this tick: the player's own tick can
+		// run before the seat's tick.
+		for (Entity passenger : this.getPassengerList()) {
+			this.updatePassengerPosition(passenger);
+		}
 	}
 
 	/**

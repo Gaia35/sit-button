@@ -60,6 +60,8 @@ public final class VS2Compat {
 	private static Method aabbMaxX;
 	private static Method aabbMaxY;
 	private static Method aabbMaxZ;
+	private static Constructor<?> shipMountedDataCtor;
+	private static boolean shipMountedDataFailed;
 
 	private VS2Compat() {
 	}
@@ -277,6 +279,64 @@ public final class VS2Compat {
 	/** True if the entity is standing on a VS2 ship. */
 	public static boolean isOnShip(Entity entity) {
 		return findShipStandingOn(entity) != null;
+	}
+
+	/**
+	 * Entity factory for the seat type. On a client with VS2 installed, the seat
+	 * gets VS2's ship-mount interface (Vs2ClientSeat), so VS2 places the seated
+	 * player's camera and body from the ship's render position every frame, the
+	 * same way VS2 moves its own helm seats. On the server, and without VS2, the
+	 * seat is the plain SeatEntity.
+	 */
+	public static SeatEntity createSeat(EntityType<?> type, World world) {
+		if (world.isClient() && isVs2Loaded()) {
+			return Vs2ClientSeatHolder.create(type, world);
+		}
+		return new SeatEntity(type, world);
+	}
+
+	/**
+	 * Client, VS2 only: returns a VS2 ShipMountedToData for the ship the seat is
+	 * on (ship + the seat's position in ship space), or null when the seat is not
+	 * on a ship. VS2's per-frame ship-mount path (camera and player model) reads
+	 * this from the seat every frame. Built by reflection, so no VS2 dependency.
+	 */
+	public static Object shipMountedToData(SeatEntity seat) {
+		init();
+		if (!available || shipMountedDataFailed) {
+			return null;
+		}
+		try {
+			Object ship = findShipStandingOn(seat);
+			if (ship == null) {
+				return null;
+			}
+			if (shipMountedDataCtor == null) {
+				Class<?> dataClass =
+						Class.forName("org.valkyrienskies.mod.common.entity.ShipMountedToData");
+				for (Constructor<?> candidate : dataClass.getConstructors()) {
+					Class<?>[] types = candidate.getParameterTypes();
+					if (types.length == 2 && types[0].isInstance(ship)) {
+						shipMountedDataCtor = candidate;
+						break;
+					}
+				}
+				if (shipMountedDataCtor == null) {
+					shipMountedDataFailed = true;
+					SitButton.LOGGER.warn(
+							"Sit Button: VS2 ShipMountedToData not found; smooth ship camera is off.");
+					return null;
+				}
+			}
+			Object worldToShip = getWorldToShip.invoke(getTransform.invoke(ship));
+			Vec3d local = toShipSpace(worldToShip, seat.getX(), seat.getBoundingBox().minY, seat.getZ());
+			Object mountPos = newVector.newInstance(local.x, local.y, local.z);
+			return shipMountedDataCtor.newInstance(ship, mountPos);
+		} catch (Throwable error) {
+			shipMountedDataFailed = true;
+			SitButton.LOGGER.warn("Sit Button: smooth ship camera is off: {}", error.toString());
+			return null;
+		}
 	}
 
 	/**

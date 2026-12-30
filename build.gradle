@@ -14,6 +14,19 @@ repositories {
 	// Add repositories here if you need to depend on other mods.
 }
 
+// Compile-only copies of two Valkyrien Skies 2 types (src/vs2stub). They are not
+// put in the mod jar. They only let the mod compile without VS2 installed.
+sourceSets {
+	vs2stub {
+		java.srcDir 'src/vs2stub/java'
+		compileClasspath += configurations.compileClasspath
+	}
+	main {
+		// The stub classes are for compilation only and are not put in the jar.
+		compileClasspath += sourceSets.vs2stub.output
+	}
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
