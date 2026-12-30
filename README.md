@@ -43,17 +43,26 @@ also written to this file. Example file:
 
 ## What it does
 
-- Press the key once: you sit down where you stand. You cannot walk. Your
+- Press the key once: you sit down where you stand. You cannot walk fast. Your
   body and your camera use the normal riding pose, the same pose you have in
   a boat or a minecart. Other players see you sitting in that pose in third
   person.
 - Press the key again: you stand up and can walk again.
 - Pressing sneak while seated also stands you up (normal riding behavior).
+- **Non-full blocks:** the seat rests on the top of the block you stand on:
+  beds, slabs, stairs, bottom trapdoors, carpets, snow layers, and so on. A
+  top trapdoor still works.
+- **Slow shuffle:** while seated you can move slowly with the normal movement
+  keys (W, A, S, D). The speed is about 1 block per second (0.05 blocks per
+  tick); normal walking is about 4.3 blocks per second. You stay seated and
+  the seat moves with you. Let go of the keys and you stop. Walls block you.
 - **Falling:** if you sit while falling, you keep falling with gravity, at
   the same speed. When you land while sitting, normal fall damage applies:
   a fall that would kill you standing kills you sitting. If you stand up in
   mid-air, you keep falling and take normal fall damage when you land.
-- On the ground you stay put and do not slide.
+  Shuffling off a ledge makes you fall too. In the air you keep falling; the
+  movement keys only move you on the ground.
+- On the ground with no key pressed you stay put and do not slide.
 - Water: the seat floats, so you do not sink to the bottom.
 - If you die, leave the game, or the seat disappears, you are back on your
   feet cleanly. Seats with nobody in them are removed automatically.
@@ -65,6 +74,14 @@ player ride it. The game already knows how to sit a passenger on a vehicle,
 so the pose, camera, and third-person view come from vanilla riding code.
 Standing up removes the seat.
 
+The seat has a small collision box (0.6 wide, 0.4 high). A box with zero
+width or zero height is treated as empty by the game's block collision
+lookup, and empty boxes are skipped for every block that is not a full cube.
+That is why the seat used to fall through beds, slabs, stairs, and bottom
+trapdoors. With a real box the seat rests on the top of any block shape under
+it, like a player's feet do. The player is still attached at the seat's feet,
+so the sitting player sits on the block, not on top of the seat's box.
+
 The seat falls like a player: each tick it gets the same gravity as a player,
 moves with block collision, and has the same air drag. The game's normal
 movement code counts the fall distance on the seat and, on landing, asks the
@@ -73,6 +90,12 @@ the player takes the same fall damage (and can die the same way) as if they
 had landed standing up. If the player stands up in mid-air, the seat gives
 the fall distance and falling speed back to the player, and normal falling
 and landing damage continue.
+
+For the slow shuffle, the client sends the direction of the movement keys to
+the server (the direction you look in). The server checks the values, then
+moves the seat slowly with normal block collision while the player is on the
+ground. The player stays a passenger, so the seated pose and the fall rules
+do not change.
 
 Because the player is a passenger, the server treats movement as vehicle
 movement and does not apply normal walking checks. This means no false
@@ -94,20 +117,19 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 
 ## Download and install on the client
 
-Get the files from the [v1.0.2 release](../../releases/tag/v1.0.2):
+Get the files from the [v1.0.3 release](../../releases/tag/v1.0.3):
 
-- `sitbutton-1.0.2.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.2.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.0.3.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.3.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.2.jar` before you put it in your `mods` folder.**
-- Remove any older `sitbutton-1.0.0.jar` or `sitbutton-1.0.1.jar` from your
-  `mods` folder first.
+  `sitbutton-1.0.3.jar` before you put it in your `mods` folder.**
+- Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.2.jar` in your `mods` folder.
+3. Put `sitbutton-1.0.3.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -117,6 +139,23 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.0.3
+
+- Fixed sitting on non-full blocks. The seat used to fall through beds, slabs,
+  stairs, bottom trapdoors, carpets, and similar blocks and stop on the block
+  below. The seat now rests on the top of the block you stand on. The cause
+  was the seat's zero-width collision box: the game's block collision lookup
+  treats an empty box as "no collision" for every block that is not a full
+  cube. The seat now has a small real box (0.6 x 0.4), and the player still
+  sits at the seat's feet.
+- Added a slow shuffle while seated. You can move slowly with the normal
+  movement keys while staying in the seated pose. The speed is about 1 block
+  per second. Let go of the keys and you stop. Walls block you. On the ground
+  you shuffle; in the air you keep falling as before. Sneaking still stands
+  you up.
+- 1.0.2 behavior stays: falling while sitting, normal fall damage and death,
+  standing up in mid-air keeps the fall, and water floating.
 
 ### 1.0.2
 
@@ -170,7 +209,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.2.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.0.3.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
