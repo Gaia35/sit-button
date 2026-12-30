@@ -52,6 +52,11 @@ also written to this file. Example file:
 - Pressing the jump key (space bar by default) while seated also stands you up,
   on the ground and in the air. The jump key does not jump while you sit; it
   only stands you up.
+- **Jump and sit:** you can press the sit key in the air while jumping or
+  sprint jumping. You sit right then and keep your forward and upward speed,
+  so you fly through the air seated. You land sitting and stay seated until
+  you press the key again (or sneak or space). Pressing the sit key again in
+  the air stands you up and you fall normally.
 - **Non-full blocks:** the seat rests on the top of the block you stand on:
   beds, slabs, stairs, bottom trapdoors, carpets, snow layers, and so on. A
   top trapdoor still works.
@@ -70,8 +75,10 @@ also written to this file. Example file:
 - **Valkyrien Skies 2 ships:** if you stand on the deck of a ship, sit down
   and the seat rides that ship. You move with the ship, you stay on the deck,
   and you can stand up again as usual. This uses VS2's own ship-carry function
-  and was written against VS2 2.4.205 on Minecraft 1.21.11. VS2 is optional:
-  the mod runs and sits normally without it.
+  and was written against VS2 2.4.205 on Minecraft 1.21.11. It also works with
+  Eureka Armada: Eureka moves the ship with ship physics, and the seat follows
+  the ship's movement every tick. VS2 is optional: the mod runs and sits
+  normally without it.
 - If you die, leave the game, or the seat disappears, you are back on your
   feet cleanly. Seats with nobody in them are removed automatically.
 
@@ -115,6 +122,14 @@ cannot stop the mod from loading. If VS2 is loaded but its ship functions are
 missing, Sit Button does not spawn a seat on a ship: it sends you a message
 instead, and sitting on land still works.
 
+For a sit press, the client sends your position, your speed, and whether you
+are on the ground along with the key press. The server starts the seat at that
+position with that speed (after clamping the values to small limits). So a
+press in mid-air starts the seat where you are right now, not at the server's
+older copy of your position, and the jump's forward speed (sprint included)
+and upward speed go into the seat. On the ground the seat starts still, as
+before. This removes the pull-back that used to happen when sitting in a jump.
+
 For the slow shuffle, the client sends the direction of the movement keys to
 the server (the direction you look in). The server checks the values, then
 moves the seat slowly with normal block collision while the player is on the
@@ -139,23 +154,24 @@ whether to sit or stand. This keeps singleplayer, LAN, and servers in sync.
 - Fabric API 0.141.3+1.21.11 or newer
 - Java 21
 - Optional: Valkyrien Skies 2 (2.4.205 on 1.21.11 was used to write the ship
-  support). Without VS2, all other features work the same.
+  support), with or without Eureka Armada. Without VS2, all other features
+  work the same.
 
 ## Download and install on the client
 
-Get the files from the [v1.0.4 release](../../releases/tag/v1.0.4):
+Get the files from the [v1.0.5 release](../../releases/tag/v1.0.5):
 
-- `sitbutton-1.0.4.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.0.4.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.0.5.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.0.5.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.0.4.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.0.5.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.0.4.jar` in your `mods` folder.
+3. Put `sitbutton-1.0.5.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -165,6 +181,30 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.0.5
+
+- Jump and sit. You can press the sit key in the air while jumping or sprint
+  jumping. The seat starts where you pressed the key and takes your speed, so
+  you keep the jump's forward and upward momentum, fly through the air seated,
+  and land sitting. You stay seated after landing until you press the key
+  again (or sneak or space). Pressing the key again in the air stands you up
+  and you fall normally.
+- Fixed the small lag spike and pull-back when sitting in a jump. The seat
+  used to be created on the server at the server's older copy of your
+  position, which is behind you by the network delay and one tick. In a jump
+  that pulled you back to the old spot every time you pressed the key, so
+  pressing sit again and again while jumping snapped you back each time. The
+  sit press now carries your current position, speed, and ground state, so the
+  seat starts exactly there and the key can be pressed again and again.
+- Fast presses are safe: each press is handled in order, two presses in the
+  air sit and then stand (no extra seat), and empty seats still remove
+  themselves.
+- Eureka Armada check: Eureka steers ships with VS2 ship physics, which moves
+  the ship; the seat follows the ship's movement each tick, so the 1.0.4 ship
+  support also works with Eureka. No Eureka-specific code was needed.
+- 1.0.4 behavior stays: jump or space stands you up, non-full blocks, slow
+  shuffle, falling and fall damage while sitting, water floating, VS2 ships.
 
 ### 1.0.4
 
@@ -252,7 +292,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.0.4.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.0.5.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from

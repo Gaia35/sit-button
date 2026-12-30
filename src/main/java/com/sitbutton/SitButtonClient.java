@@ -18,6 +18,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.PlayerInput;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 public class SitButtonClient implements ClientModInitializer {
@@ -52,13 +53,13 @@ public class SitButtonClient implements ClientModInitializer {
 			}
 
 			while (toggleKey.wasPressed()) {
-				ClientPlayNetworking.send(new TogglePayload());
+				sendToggle(client);
 			}
 
 			if (client.player.getVehicle() instanceof SeatEntity) {
 				// Press the jump key while seated to stand up (like sneak does).
 				if (client.options.jumpKey.wasPressed()) {
-					ClientPlayNetworking.send(new TogglePayload());
+					sendToggle(client);
 				}
 
 				// Slow shuffle while seated: send the direction of the movement keys.
@@ -102,6 +103,19 @@ public class SitButtonClient implements ClientModInitializer {
 					.then(ClientCommandManager.literal("config")
 							.executes(context -> openConfigScreen(context.getSource().getClient()))));
 		});
+	}
+
+	/**
+	 * Sends the sit key press with the player's position and speed right now.
+	 * The server starts the seat there, so sitting in a jump keeps the jump's
+	 * forward speed and does not pull the player back to an older position.
+	 */
+	private static void sendToggle(MinecraftClient client) {
+		Vec3d velocity = client.player.getVelocity();
+		ClientPlayNetworking.send(new TogglePayload(
+				client.player.getX(), client.player.getY(), client.player.getZ(),
+				velocity.x, velocity.y, velocity.z,
+				client.player.isOnGround()));
 	}
 
 	private static int openConfigScreen(MinecraftClient client) {

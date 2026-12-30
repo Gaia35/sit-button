@@ -37,7 +37,8 @@ public class SitButton implements ModInitializer {
 		PayloadTypeRegistry.playC2S().register(SeatMovePayload.ID, SeatMovePayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(TogglePayload.ID, (payload, context) -> {
-			context.server().execute(() -> SitManager.toggle(context.player()));
+			ServerPlayerEntity player = context.player();
+			context.server().execute(() -> SitManager.toggle(player, payload));
 		});
 
 		ServerPlayNetworking.registerGlobalReceiver(SeatMovePayload.ID, (payload, context) -> {
