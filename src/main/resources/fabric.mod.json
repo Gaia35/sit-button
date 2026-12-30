@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "sitbutton",
+	"version": "${version}",
+	"name": "Sit Button",
+	"description": "Press a key to sit down in place. Press it again to stand up. Needs the mod on the server too.",
+	"authors": [
+		"Gaia35"
+	],
+	"contact": {},
+	"license": "CC0-1.0",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.sitbutton.SitButton"
+		],
+		"client": [
+			"com.sitbutton.SitButtonClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.10",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
