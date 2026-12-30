@@ -31,6 +31,6 @@ public class Vs2ClientSeat extends SeatEntity implements ShipMountedToDataProvid
 
 	@Override
 	public ShipMountedToData provideShipMountedToData(Entity passenger, Float partialTicks) {
-		return (ShipMountedToData) VS2Compat.shipMountedToData(this);
+		return (ShipMountedToData) VS2Compat.shipMountedToData(this, passenger);
 	}
 }
