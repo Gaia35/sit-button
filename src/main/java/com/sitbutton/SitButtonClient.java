@@ -1,6 +1,7 @@
 package com.sitbutton;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,6 +17,8 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.PlayerInput;
+import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
 public class SitButtonClient implements ClientModInitializer {
@@ -45,10 +48,27 @@ public class SitButtonClient implements ClientModInitializer {
 		}
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.player == null || client.getNetworkHandler() == null) {
+				return;
+			}
+
 			while (toggleKey.wasPressed()) {
-				if (client.player != null && client.getNetworkHandler() != null) {
-					ClientPlayNetworking.send(new TogglePayload());
-				}
+				ClientPlayNetworking.send(new TogglePayload());
+			}
+
+			// Slow shuffle while seated: send the direction of the movement keys.
+			// The server moves the seat; the player keeps the seated pose.
+			if (client.player.getVehicle() instanceof SeatEntity) {
+				PlayerInput keys = client.player.input.playerInput;
+				float forward = (keys.forward() ? 1.0F : 0.0F) - (keys.backward() ? 1.0F : 0.0F);
+				float left = (keys.left() ? 1.0F : 0.0F) - (keys.right() ? 1.0F : 0.0F);
+				double yaw = client.player.getYaw() * MathHelper.RADIANS_PER_DEGREE;
+				float sin = MathHelper.sin(yaw);
+				float cos = MathHelper.cos(yaw);
+				// Yaw 0 looks at +Z: forward is (-sin, cos), left is (cos, sin).
+				float x = forward * -sin + left * cos;
+				float z = forward * cos + left * sin;
+				ClientPlayNetworking.send(new SeatMovePayload(x, z));
 			}
 
 			// If the key is changed in the vanilla Controls menu, save it to the config file too.

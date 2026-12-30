@@ -9,6 +9,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 
 public class SitButton implements ModInitializer {
@@ -21,16 +22,28 @@ public class SitButton implements ModInitializer {
 			Registries.ENTITY_TYPE,
 			SEAT_KEY,
 			EntityType.Builder.<SeatEntity>create(SeatEntity::new, SpawnGroup.MISC)
-					.dimensions(0.0F, 0.0F)
+					// Small real box: a zero-width box is skipped by block collision
+					// for every block that is not a full cube (beds, slabs, stairs...).
+					.dimensions(0.6F, 0.4F)
 					.maxTrackingRange(10)
 					.build(SEAT_KEY));
 
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.playC2S().register(TogglePayload.ID, TogglePayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(SeatMovePayload.ID, SeatMovePayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(TogglePayload.ID, (payload, context) -> {
 			context.server().execute(() -> SitManager.toggle(context.player()));
+		});
+
+		ServerPlayNetworking.registerGlobalReceiver(SeatMovePayload.ID, (payload, context) -> {
+			ServerPlayerEntity player = context.player();
+			context.server().execute(() -> {
+				if (player.getVehicle() instanceof SeatEntity seat) {
+					seat.setShuffleInput(payload.x(), payload.z());
+				}
+			});
 		});
 	}
 }

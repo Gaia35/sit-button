@@ -1,6 +1,7 @@
 package com.sitbutton;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.data.DataTracker;
@@ -20,6 +21,12 @@ import net.minecraft.world.World;
  * An invisible seat. A sitting player is a passenger of this entity, so the game
  * uses the normal riding pose (the same as a boat or minecart).
  *
+ * The seat has a small real collision box (0.6 x 0.4). A zero-width box is
+ * skipped by the game's block collision lookup for every block that is not a
+ * full cube, so the seat would fall through beds, slabs, stairs, and other
+ * partial blocks. With a real box the seat rests on the top of any collision
+ * shape under it.
+ *
  * The seat falls like a player: gravity, block collision, and air drag. When it
  * lands, the game's normal landing code asks the seat for fall damage, and the
  * seat passes the fall distance on to its passenger. So fall damage (and death)
@@ -30,6 +37,16 @@ public class SeatEntity extends Entity {
 	private static final double GRAVITY = 0.08;
 	private static final double AIR_DRAG_HORIZONTAL = 0.91;
 	private static final double AIR_DRAG_VERTICAL = 0.98;
+
+	/**
+	 * Slow shuffle on the ground: 0.05 blocks per tick = 1 block per second.
+	 * Walking is about 4.3 blocks per second.
+	 */
+	private static final double SHUFFLE_SPEED = 0.05;
+
+	/** Movement input from the seated player: world direction, length 0..1. */
+	private float shuffleX;
+	private float shuffleZ;
 
 	public SeatEntity(EntityType<?> type, World world) {
 		super(type, world);
@@ -68,6 +85,20 @@ public class SeatEntity extends Entity {
 	}
 
 	@Override
+	public boolean isCollidable(Entity entity) {
+		return false;
+	}
+
+	/**
+	 * The player sits at the seat's feet (the top of the block under the seat),
+	 * not at the top of the seat's own box.
+	 */
+	@Override
+	protected Vec3d getPassengerAttachmentPos(Entity passenger, EntityDimensions dimensions, float scale) {
+		return Vec3d.ZERO;
+	}
+
+	@Override
 	public boolean damage(ServerWorld world, DamageSource source, float amount) {
 		return false;
 	}
@@ -75,6 +106,21 @@ public class SeatEntity extends Entity {
 	@Override
 	public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry trackerEntry) {
 		return new EntitySpawnS2CPacket(this, trackerEntry);
+	}
+
+	/** Server: slow shuffle input from the seated player. */
+	public void setShuffleInput(float x, float z) {
+		if (!Float.isFinite(x) || !Float.isFinite(z)) {
+			x = 0.0F;
+			z = 0.0F;
+		}
+		double length = Math.sqrt(x * x + z * z);
+		if (length > 1.0) {
+			x = (float) (x / length);
+			z = (float) (z / length);
+		}
+		this.shuffleX = x;
+		this.shuffleZ = z;
 	}
 
 	@Override
@@ -98,7 +144,8 @@ public class SeatEntity extends Entity {
 	}
 
 	/**
-	 * Moves the seat with the player. Air: gravity, then move with collision
+	 * Moves the seat with the player. On the ground: slow shuffle in the input
+	 * direction, or stand still. In air: gravity, then move with collision
 	 * (Entity.move tracks fall distance and calls the normal landing code).
 	 */
 	private void tickSeatMovement() {
@@ -113,18 +160,25 @@ public class SeatEntity extends Entity {
 			return;
 		}
 
+		Vec3d velocity = this.getVelocity();
+		if (this.isOnGround()) {
+			// On the ground: shuffle at a slow steady speed, or stand still when
+			// no movement key is pressed.
+			velocity = new Vec3d(this.shuffleX * SHUFFLE_SPEED, velocity.y, this.shuffleZ * SHUFFLE_SPEED);
+		}
+		this.setVelocity(velocity);
+
 		this.applyGravity();
 		this.move(MovementType.SELF, this.getVelocity());
 
 		if (this.isOnGround()) {
-			// On the ground: stay put and do not slide.
-			this.setVelocity(Vec3d.ZERO);
+			this.setVelocity(this.shuffleX * SHUFFLE_SPEED, 0.0, this.shuffleZ * SHUFFLE_SPEED);
 		} else {
-			Vec3d velocity = this.getVelocity();
+			Vec3d moved = this.getVelocity();
 			this.setVelocity(
-					velocity.x * AIR_DRAG_HORIZONTAL,
-					velocity.y * AIR_DRAG_VERTICAL,
-					velocity.z * AIR_DRAG_HORIZONTAL);
+					moved.x * AIR_DRAG_HORIZONTAL,
+					moved.y * AIR_DRAG_VERTICAL,
+					moved.z * AIR_DRAG_HORIZONTAL);
 		}
 	}
 
