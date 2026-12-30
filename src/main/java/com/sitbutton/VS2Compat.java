@@ -297,11 +297,21 @@ public final class VS2Compat {
 
 	/**
 	 * Client, VS2 only: returns a VS2 ShipMountedToData for the ship the seat is
-	 * on (ship + the seat's position in ship space), or null when the seat is not
-	 * on a ship. VS2's per-frame ship-mount path (camera and player model) reads
-	 * this from the seat every frame. Built by reflection, so no VS2 dependency.
+	 * on (ship + where the passenger sits in ship space), or null when the seat is
+	 * not on a ship. VS2's per-frame ship-mount path (camera and player model)
+	 * reads this from the seat every frame. Built by reflection, so no VS2
+	 * dependency.
+	 *
+	 * The mount point must be the spot where vanilla riding puts the passenger:
+	 * the seat's riding position (seat feet, because the seat's passenger
+	 * attachment is zero) MINUS the passenger's own vehicle attachment point
+	 * (for a player: 0.6 blocks up). Vanilla's updatePassengerPosition subtracts
+	 * that point, so on land the seated player sits 0.6 blocks below the seat
+	 * origin. VS2's ship path places the passenger exactly at mountPosInShip and
+	 * does not subtract it, so without this the sitting player was 0.6 blocks too
+	 * high on a ship (and the camera with them).
 	 */
-	public static Object shipMountedToData(SeatEntity seat) {
+	public static Object shipMountedToData(SeatEntity seat, Entity passenger) {
 		init();
 		if (!available || shipMountedDataFailed) {
 			return null;
@@ -329,7 +339,14 @@ public final class VS2Compat {
 				}
 			}
 			Object worldToShip = getWorldToShip.invoke(getTransform.invoke(ship));
-			Vec3d local = toShipSpace(worldToShip, seat.getX(), seat.getBoundingBox().minY, seat.getZ());
+			// Same point vanilla riding uses: seat riding position minus the
+			// passenger's vehicle attachment point (0.6 up for a player).
+			Vec3d mountWorld = seat.getPassengerRidingPos(passenger);
+			if (passenger != null) {
+				Vec3d attachment = passenger.getVehicleAttachmentPos(seat);
+				mountWorld = mountWorld.subtract(attachment);
+			}
+			Vec3d local = toShipSpace(worldToShip, mountWorld.x, mountWorld.y, mountWorld.z);
 			Object mountPos = newVector.newInstance(local.x, local.y, local.z);
 			return shipMountedDataCtor.newInstance(ship, mountPos);
 		} catch (Throwable error) {
