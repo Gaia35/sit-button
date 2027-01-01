@@ -10,6 +10,12 @@
 	"contact": {},
 	"license": "CC0-1.0",
 	"environment": "*",
+	"mixins": [
+		{
+			"config": "sitbutton.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"entrypoints": {
 		"main": [
 			"com.sitbutton.SitButton"
