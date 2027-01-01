@@ -63,6 +63,14 @@ public class SeatEntity extends Entity {
 	private double clientVy;
 	private double clientVz;
 
+	/**
+	 * Client only, VS2 only: yaw (degrees) of the ship's render rotation while
+	 * this seat is ship-mounted. VS2 turns the camera by that extra yaw while
+	 * the player model is drawn with only the player's own yaw, so the model
+	 * render adds this yaw back (see PlayerEntityRendererMixin).
+	 */
+	private float clientShipRenderYaw;
+
 	public SeatEntity(EntityType<?> type, World world) {
 		super(type, world);
 	}
@@ -132,6 +140,14 @@ public class SeatEntity extends Entity {
 	@Override
 	public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry trackerEntry) {
 		return new EntitySpawnS2CPacket(this, trackerEntry);
+	}
+
+	public void setClientShipRenderYaw(float yaw) {
+		this.clientShipRenderYaw = Float.isFinite(yaw) ? yaw : 0.0F;
+	}
+
+	public float getClientShipRenderYaw() {
+		return this.clientShipRenderYaw;
 	}
 
 	/** Slow shuffle input from the seated player. The server and the client seat both get it. */

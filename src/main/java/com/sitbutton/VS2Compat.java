@@ -47,6 +47,8 @@ public final class VS2Compat {
 	private static Class<?> shipClass;
 	private static Method getTransform;
 	private static Method getWorldToShip;
+	private static Method getShipToWorldRotation;
+	private static Method quatTransform;
 	private static Method transformPosition;
 	private static Constructor<?> newVector;
 	private static Method vecX;
@@ -96,8 +98,11 @@ public final class VS2Compat {
 			getTransform = shipClass.getMethod("getTransform");
 			Class<?> transform = Class.forName("org.valkyrienskies.core.api.ships.properties.ShipTransform");
 			getWorldToShip = transform.getMethod("getWorldToShip");
+			getShipToWorldRotation = transform.getMethod("getShipToWorldRotation");
 			Class<?> matrix = Class.forName("org.joml.Matrix4dc");
 			transformPosition = matrix.getMethod("transformPosition", vec3dc, vec3d);
+			Class<?> quaternion = Class.forName("org.joml.Quaterniondc");
+			quatTransform = quaternion.getMethod("transform", vec3dc, vec3d);
 
 			// Ship hull box in ship space, for the "seat a little above the deck" check.
 			getShipAABB = shipClass.getMethod("getShipAABB");
@@ -314,12 +319,17 @@ public final class VS2Compat {
 	public static Object shipMountedToData(SeatEntity seat, Entity passenger) {
 		init();
 		if (!available || shipMountedDataFailed) {
+			seat.setClientShipRenderYaw(0.0F);
 			return null;
 		}
 		try {
 			Object ship = findShipStandingOn(seat);
 			if (ship == null) {
+				seat.setClientShipRenderYaw(0.0F);
 				return null;
+			}
+			if (seat.getEntityWorld().isClient()) {
+				seat.setClientShipRenderYaw(shipRenderYaw(ship));
 			}
 			if (shipMountedDataCtor == null) {
 				Class<?> dataClass =
@@ -353,6 +363,30 @@ public final class VS2Compat {
 			shipMountedDataFailed = true;
 			SitButton.LOGGER.warn("Sit Button: smooth ship camera is off: {}", error.toString());
 			return null;
+		}
+	}
+
+	/**
+	 * Yaw (degrees) of the ship's render rotation: the extra turn VS2 adds to a
+	 * ship-mounted camera. The player yaw is kept in ship space while mounted,
+	 * but the player model is drawn in world space, so the model render needs
+	 * this yaw added to face the same way as the camera.
+	 */
+	private static float shipRenderYaw(Object ship) {
+		try {
+			Object renderTransform = ship.getClass().getMethod("getRenderTransform").invoke(ship);
+			Object rotation = getShipToWorldRotation.invoke(renderTransform);
+			Object forward = newVector.newInstance(0.0, 0.0, 1.0);
+			Object worldForward = newVector.newInstance(0.0, 0.0, 0.0);
+			quatTransform.invoke(rotation, forward, worldForward);
+			double x = ((Number) vecX.invoke(worldForward)).doubleValue();
+			double z = ((Number) vecZ.invoke(worldForward)).doubleValue();
+			if (!Double.isFinite(x) || !Double.isFinite(z) || (x == 0.0 && z == 0.0)) {
+				return 0.0F;
+			}
+			return (float) Math.toDegrees(Math.atan2(-x, z));
+		} catch (Throwable error) {
+			return 0.0F;
 		}
 	}
 
