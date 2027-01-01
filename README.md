@@ -183,6 +183,21 @@ like a lower frame rate and jumped to the right spot. The server seat is
 unchanged. The two VS2 types this needs are compile-only copies in src/vs2stub;
 they are not in the jar, and the real VS2 classes are used at run time.
 
+VS2 turns a ship-mounted camera by the ship's render rotation on top of the
+player's yaw, and it keeps the player's yaw in ship space while mounted. The
+player model is still drawn in world space, so on a ship whose yaw is not zero
+the model was at a fixed angle (the ship's yaw) from the camera: it snapped by
+that angle when you sat down, and turning the camera never changed it. This
+did not happen in 1.0.3 because the seat did not tell VS2 where the rider sits
+on the ship then, so VS2 did not ship-mount the rider. Now the model render
+adds the ship's render yaw to the player's body yaw while the player is seated
+on a ship, so the model turns with the camera again, smoothly, at any angle.
+This is done by a small client mixin (PlayerEntityRendererMixin) on the
+player renderer; on land the added yaw is zero and nothing changes. VS2's own
+helm seats are shipyard entities, so their models are already drawn with the
+ship rotation; our seat is a normal world entity, so the mod adds the yaw
+itself.
+
 That spot must match vanilla riding: vanilla puts a passenger at the vehicle's
 riding position minus the passenger's own vehicle attachment point (for a
 player that point is 0.6 blocks up). So on land the seated player sits 0.6
@@ -233,19 +248,19 @@ movement and does not apply normal walking checks. This means no false
 
 ## Download and install on the client
 
-Get the files from the [v1.1.4 release](../../releases/tag/v1.1.4):
+Get the files from the [v1.1.5 release](../../releases/tag/v1.1.5):
 
-- `sitbutton-1.1.4.jar` - the mod jar. Put this in your `mods` folder.
-- `sitbutton-1.1.4.jar.txt` - the exact same file, only named `.txt` so it
+- `sitbutton-1.1.5.jar` - the mod jar. Put this in your `mods` folder.
+- `sitbutton-1.1.5.jar.txt` - the exact same file, only named `.txt` so it
   can be sent and downloaded through Messenger. **Rename it back to
-  `sitbutton-1.1.4.jar` before you put it in your `mods` folder.**
+  `sitbutton-1.1.5.jar` before you put it in your `mods` folder.**
 - Remove any older `sitbutton` jar from your `mods` folder first.
 
 Steps:
 
 1. Install Fabric Loader for Minecraft 1.21.11.
 2. Put `fabric-api-0.141.3+1.21.11.jar` in your `mods` folder.
-3. Put `sitbutton-1.1.4.jar` in your `mods` folder.
+3. Put `sitbutton-1.1.5.jar` in your `mods` folder.
 4. Start the game with the Fabric profile.
 
 ## If the game crashes
@@ -255,6 +270,28 @@ like `crash-2026-12-30_12.00.00-client.txt`). If there is no crash report,
 send `logs/latest.log` from your Minecraft folder instead.
 
 ## Changes
+
+### 1.1.5
+
+- **Fixed third-person character rotation while seated on a VS2/Eureka ship.**
+  Turning the camera now turns the seated character smoothly to any angle
+  again, as in 1.0.3, instead of the character staying at a fixed angle.
+  Cause: 1.1.2 made the seat tell VS2 where the rider sits on the ship
+  (ShipMountedToDataProvider). Since then VS2 ship-mounts the seated player:
+  it turns the camera by the ship's render rotation and keeps the player's yaw
+  in ship space. But the player model is drawn in world space with only the
+  player's yaw. On a ship whose yaw is not zero, the model was therefore at a
+  fixed angle (the ship's yaw) from the camera: it snapped by that angle when
+  you sat down, and turning the camera never changed it. In 1.0.3 the seat did
+  not give VS2 that data, so VS2 did not ship-mount the rider and the camera
+  and character turned together. 1.1.5 adds the ship's render yaw to the
+  player's model yaw while seated on a ship, so the model turns with the
+  camera again. On land nothing changes. All other features stay: smooth
+  sitting on moving ships, sitting height on ships, ship carry, smooth fall
+  and ground shuffle, VS2/Eureka ships and submarines, jump-sit and sprint
+  jumps, crouch and space stand-up, fall damage, key UI/config, relogin.
+- 1.1.4 stays: smooth slow shuffle every tick on the ground, and all 1.0.3
+  features (beds, slabs, stairs, thin trapdoors, water floating, slow shuffle).
 
 ### 1.1.4
 
@@ -454,7 +491,7 @@ gradle build
 
 (If you have the Gradle wrapper files, `./gradlew build` works the same.)
 
-The jar is written to `build/libs/sitbutton-1.1.4.jar`. GitHub Actions also
+The jar is written to `build/libs/sitbutton-1.1.5.jar`. GitHub Actions also
 builds the jar on every push to `main` and uploads it as an artifact.
 
 Build setup is copied from
